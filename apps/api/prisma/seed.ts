@@ -38,26 +38,23 @@ async function main() {
     readFileSync(locationsJsonPath, 'utf8')
   );
 
-  const statesWithCities = await prisma.$transaction(async (tx) => {
-    const results = [];
-    for (const [stateName, lgas] of Object.entries(locationsJson)) {
-      const state = await tx.state.upsert({
-        where: { name: stateName },
-        update: {},
-        create: { name: stateName },
-      });
-      await tx.city.createMany({
-        data: lgas.map((name) => ({ name, stateId: state.id })),
-        skipDuplicates: true,
-      });
-      const cities = await tx.city.findMany({
-        where: { stateId: state.id },
-        orderBy: { name: 'asc' },
-      });
-      results.push({ state, cities });
-    }
-    return results;
-  });
+  const statesWithCities = [];
+  for (const [stateName, lgas] of Object.entries(locationsJson)) {
+    const state = await prisma.state.upsert({
+      where: { name: stateName },
+      update: {},
+      create: { name: stateName },
+    });
+    await prisma.city.createMany({
+      data: lgas.map((name) => ({ name, stateId: state.id })),
+      skipDuplicates: true,
+    });
+    const cities = await prisma.city.findMany({
+      where: { stateId: state.id },
+      orderBy: { name: 'asc' },
+    });
+    statesWithCities.push({ state, cities });
+  }
 
   const allCities = statesWithCities.flatMap(({ cities }) => cities);
 
