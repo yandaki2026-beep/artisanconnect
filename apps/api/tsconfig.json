@@ -1,0 +1,8 @@
+{
+  "extends": "@artisan-connect/tsconfig/node.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src/**/*"]
+}

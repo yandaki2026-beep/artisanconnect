@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Environment files — never commit real secrets
+.env
+.env.*
+!.env.example
+
+# Test / coverage artifacts
+coverage/
+playwright-report/
+test-results/
+playwright/.cache/
+
+# Local media uploads (local storage adapter)
+storage/
+apps/api/storage/
+.tmp-storage/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

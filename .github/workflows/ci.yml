@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    # API integration tests run against a real PostgreSQL instance
+    # (apps/api/vitest.config.ts forces DATABASE_URL to TEST_DATABASE_URL).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: artisan_connect_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/artisan_connect_test?schema=public
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v3
+      with:
+        version: 9
+
+    - name: Install dependencies
+      run: pnpm install --no-frozen-lockfile
+
+    - name: Generate Prisma client
+      run: pnpm --filter api run db:generate
+
+    - name: Run Lint
+      run: pnpm run lint
+
+    - name: Run Typecheck
+      run: pnpm run typecheck
+
+    - name: Run Build
+      run: pnpm run build
+
+    - name: Run Tests
+      run: pnpm run test

@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest an enhancement for ArtisanConnect
+title: "Feature request: "
+labels:
+  - enhancement
+assignees: []
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or prompt this addresses
+      description: What problem does the feature solve, or which prompt/requirement does it map to (e.g. FR-SRCH-007)?
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Proposed behaviour
+      description: A clear description of what you want to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any alternative solutions or workarounds.
+  - type: textarea
+    id: impact
+    attributes:
+      label: Business rules / docs impact
+      description: Note any effect on the business-rules catalogue (docs/06), API spec (docs/10) or traceability matrix (docs/23).
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, mockups, links or references.

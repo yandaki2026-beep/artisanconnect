@@ -1,0 +1,19 @@
+{
+  "name": "@artisan-connect/shared-types",
+  "version": "1.0.0",
+  "private": true,
+  "author": "Mustapha Ibrahim",
+  "main": "src/index.ts",
+  "scripts": {
+    "lint": "eslint \"src/**/*.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "@artisan-connect/tsconfig": "workspace:*",
+    "@artisan-connect/eslint-config": "workspace:*"
+  },
+  "dependencies": {
+    "zod": "^3.22.4"
+  }
+}

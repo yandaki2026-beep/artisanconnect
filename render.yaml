@@ -1,0 +1,93 @@
+# Render Blueprint — ArtisanConnect API (demonstration infrastructure).
+#
+# Free-tier disclaimer: the `free` plan spins down after ~15min of inactivity
+# (cold start on first request) and has no guaranteed uptime/SLA. This is a
+# demonstration deployment, not a production service.
+#
+# Workflow:
+#   1. The migrate `job` runs `prisma migrate deploy` before/independently of
+#      the web service so the schema is present when the API boots.
+#   2. The web service builds from the repo root (pnpm monorepo) and starts
+#      `node dist/index.js`.
+#   3. Set the `sync: false` secrets in the Render dashboard (DATABASE_URL
+#      (Neon), JWT_SECRET, REFRESH_SECRET, STORAGE_PUBLIC_BASE_URL, SMTP_*).
+#
+# Cross-origin cookies: frontend (Vercel) and API (Render) are on different
+# registrable domains, so SameSite=Strict/Lax cookies would never be sent.
+# COOKIE_SAME_SITE=none + COOKIE_SECURE=true (HTTPS) is required. If both are
+# later hosted on a shared apex domain, SameSite=Lax/Strict becomes an option.
+# Full matrix in docs/14-deployment-and-infrastructure.md.
+
+services:
+  - type: web
+    name: artisan-connect-api
+    runtime: node
+    plan: free
+    rootDir: .
+    buildCommand: pnpm install --no-frozen-lockfile && pnpm --filter api run db:generate && pnpm --filter api run build
+    startCommand: pnpm --filter api run start
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      # --- Secrets (set in Render dashboard, never commit) ---
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: REFRESH_SECRET
+        sync: false
+      - key: STORAGE_PUBLIC_BASE_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+
+      # --- Static configuration ---
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: CORS_ORIGIN
+        value: https://artisan-connect.vercel.app
+      - key: FRONTEND_URL
+        value: https://artisan-connect.vercel.app
+      - key: JWT_EXPIRES_IN
+        value: 15m
+      - key: REFRESH_TOKEN_TTL_DAYS
+        value: "7"
+      - key: COOKIE_NAME
+        value: ac_refresh
+      - key: COOKIE_SAME_SITE
+        value: none
+      - key: COOKIE_SECURE
+        value: "true"
+
+      # --- Uploads (local disk until a Cloudinary adapter lands) ---
+      - key: STORAGE_ADAPTER
+        value: local
+      - key: STORAGE_DIR
+        value: storage
+
+      # --- Email (local/log adapter is the safe local fallback) ---
+      - key: EMAIL_ADAPTER
+        value: local
+      - key: EMAIL_FROM
+        value: "ArtisanConnect <no-reply@artisan-connect-demo.invalid>"
+
+  - type: job
+    name: artisan-connect-migrate
+    runtime: node
+    plan: free
+    rootDir: .
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: NODE_ENV
+        value: production
+    buildCommand: pnpm install --no-frozen-lockfile && pnpm --filter api run db:generate
+    startCommand: pnpm --filter api run db:deploy

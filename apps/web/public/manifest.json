@@ -1,0 +1,42 @@
+{
+  "name": "ArtisanConnect",
+  "short_name": "ArtisanConn",
+  "description": "Find trusted, verified artisans near you and book them.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "lang": "en",
+  "categories": ["productivity", "shopping"],
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Find artisans",
+      "short_name": "Browse",
+      "url": "/browse",
+      "description": "Search and filter available artisans"
+    },
+    {
+      "name": "How it works",
+      "short_name": "Help",
+      "url": "/how-it-works",
+      "description": "Learn how ArtisanConnect works"
+    }
+  ]
+}

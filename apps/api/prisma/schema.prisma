@@ -1,0 +1,472 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+enum UserRole {
+  CUSTOMER
+  ARTISAN
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  IN_PROGRESS
+  COMPLETED
+  DISPUTED
+  CANCELLED
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  SYSTEM
+  BOOKING_UPDATE
+  ACCOUNT_ALERT
+}
+
+enum DocumentType {
+  ID_CARD
+  PASSPORT
+  CERTIFICATE
+  UTILITY_BILL
+}
+
+enum ArtisanVerificationStatus {
+  NOT_SUBMITTED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  UNAVAILABLE
+}
+
+enum PreferredContact {
+  PHONE
+  EMAIL
+  IN_APP
+}
+
+// ============================================================================
+// CORE ENTITIES
+// ============================================================================
+model User {
+  id                    String    @id @default(uuid())
+  email                 String    @unique
+  phone                 String?   @unique
+  passwordHash          String
+  role                  UserRole
+  isActive              Boolean   @default(true)
+  isEmailVerified       Boolean   @default(false)
+  
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  customerProfile       CustomerProfile?
+  artisanProfile        ArtisanProfile?
+  sessions              UserSession[]
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+  emailTokens           EmailVerificationToken[]
+  passwordResetTokens   PasswordResetToken[]
+  bookingStatusHistories BookingStatusHistory[]
+  moderatedReviews      Review[] @relation("ReviewModerator")
+}
+
+model CustomerProfile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName String
+  lastName  String
+  avatarUrl String?
+
+  bookings  Booking[] @relation("CustomerBookings")
+  reviews   Review[]  @relation("CustomerReviews")
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model ArtisanProfile {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName      String
+  lastName       String
+  businessName   String?
+  bio            String?
+  avatarUrl      String?
+  hourlyRate     Int?     // Money stored as minor units (e.g. kobo)
+  isVerified     Boolean  @default(false)
+  averageRating  Float    @default(0.0)
+  totalReviews   Int      @default(0)
+
+  // --- Prompt 6 onboarding fields ---
+  yearsOfExperience Int?
+  minimumCharge     Int?        // minor units
+  maxChargeRate     Int?        // minor units
+  availability      AvailabilityStatus @default(AVAILABLE)
+  preferredContact  PreferredContact   @default(PHONE)
+  phone             String?
+  onboardingCompleted Boolean @default(false)
+  stateId           String?
+  state             State?     @relation("ArtisanState", fields: [stateId], references: [id], onDelete: SetNull)
+
+  categories     ArtisanCategory[]
+  skills         ArtisanSkill[]
+  serviceAreas   ArtisanServiceArea[]
+  portfolio      PortfolioItem[]
+  bookings       Booking[] @relation("ArtisanBookings")
+  reviews        Review[]  @relation("ArtisanReviews")
+  verifications  VerificationRequest[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+  @@index([stateId])
+  @@index([onboardingCompleted])
+  @@index([isVerified])
+  @@index([availability])
+  @@index([averageRating])
+  @@index([totalReviews])
+  @@index([yearsOfExperience])
+  @@index([minimumCharge])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// TAXONOMY
+// ============================================================================
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  iconUrl     String?
+  isActive    Boolean  @default(true)
+
+  artisans    ArtisanCategory[]
+  skills      Skill[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Skill {
+  id          String   @id @default(uuid())
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name        String
+  isActive    Boolean  @default(true)
+  
+  artisans    ArtisanSkill[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([name, categoryId])
+}
+
+model ArtisanCategory {
+  id              String         @id @default(uuid())
+  artisanId       String
+  categoryId      String
+  
+  artisanProfile  ArtisanProfile @relation(fields: [artisanId], references: [id], onDelete: Cascade)
+  category        Category       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime       @default(now())
+
+  @@unique([artisanId, categoryId])
+  @@index([categoryId])
+}
+
+model ArtisanSkill {
+  id              String         @id @default(uuid())
+  artisanId       String
+  skillId         String
+  
+  artisanProfile  ArtisanProfile @relation(fields: [artisanId], references: [id], onDelete: Cascade)
+  skill           Skill          @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime       @default(now())
+
+  @@unique([artisanId, skillId])
+  @@index([skillId])
+}
+
+// ============================================================================
+// LOCATION & SERVICE AREAS
+// ============================================================================
+model State {
+  id        String   @id @default(uuid())
+  name      String   @unique
+
+  cities    City[]
+  addresses Address[]
+  artisanProfiles ArtisanProfile[] @relation("ArtisanState")
+  createdAt DateTime @default(now())
+}
+
+model City {
+  id        String   @id @default(uuid())
+  stateId   String
+  state     State    @relation(fields: [stateId], references: [id], onDelete: Cascade)
+  name      String
+
+  addresses Address[]
+  artisanServiceAreas ArtisanServiceArea[]
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([name, stateId])
+  @@index([stateId])
+}
+
+model Address {
+  id          String   @id @default(uuid())
+  street      String
+  cityId      String
+  stateId     String
+  postalCode  String?
+  latitude    Float?
+  longitude   Float?
+
+  city        City     @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  state       State    @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  
+  bookings    Booking[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ArtisanServiceArea {
+  id              String         @id @default(uuid())
+  artisanId       String
+  cityId          String
+  
+  artisanProfile  ArtisanProfile @relation(fields: [artisanId], references: [id], onDelete: Cascade)
+  city            City           @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime       @default(now())
+  
+  @@unique([artisanId, cityId])
+  @@index([cityId])
+}
+
+// ============================================================================
+// PORTFOLIO
+// ============================================================================
+model PortfolioItem {
+  id              String         @id @default(uuid())
+  artisanId       String
+  title           String
+  description     String?
+  imageUrl        String
+  
+  artisanProfile  ArtisanProfile @relation(fields: [artisanId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+// ============================================================================
+// BOOKINGS & REVIEWS
+// ============================================================================
+model Booking {
+  id                String   @id @default(uuid())
+  reference         String   @unique // Human-readable booking reference
+  customerId        String
+  artisanId         String
+  addressId         String
+  status            BookingStatus @default(PENDING)
+  description       String
+  scheduledStart    DateTime
+  scheduledEnd      DateTime?
+  notes             String?
+  estimatedCost     Int?     // minor units
+  finalCost         Int?     // minor units
+  version           Int      @default(1) // Optimistic lock for concurrent transitions
+
+  customer          CustomerProfile @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Restrict)
+  artisan           ArtisanProfile  @relation("ArtisanBookings", fields: [artisanId], references: [id], onDelete: Restrict)
+  address           Address         @relation(fields: [addressId], references: [id], onDelete: Restrict)
+
+  statusHistory     BookingStatusHistory[]
+  review            Review?
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([artisanId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model BookingStatusHistory {
+  id          String        @id @default(uuid())
+  bookingId   String
+  fromStatus  BookingStatus?
+  toStatus    BookingStatus
+  actorId     String?       // user who performed the transition
+  actorRole   UserRole?
+  reason      String?
+  notes       String?
+
+  actor       User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  booking     Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime      @default(now())
+
+  @@index([bookingId])
+  @@index([actorId])
+}
+
+model Review {
+  id          String    @id @default(uuid())
+  bookingId   String    @unique
+  customerId  String
+  artisanId   String
+  rating      Int       // 1-5 scale
+  comment     String?
+
+  isHidden      Boolean   @default(false)
+  hiddenReason  String?
+  hiddenAt      DateTime?
+  hiddenById    String?
+  editedAt      DateTime?
+
+  booking     Booking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  customer    CustomerProfile @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Cascade)
+  artisan     ArtisanProfile  @relation("ArtisanReviews", fields: [artisanId], references: [id], onDelete: Cascade)
+  hiddenBy    User?           @relation("ReviewModerator", fields: [hiddenById], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([artisanId])
+  @@index([customerId])
+  @@index([isHidden])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// SECURITY, LOGS, NOTIFICATIONS & SETTINGS
+// ============================================================================
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@index([isRead, userId])
+}
+
+model UserSession {
+  id           String   @id @default(uuid())
+  userId       String
+  refreshToken String   @unique // Hashed token
+  expiresAt    DateTime
+  ipAddress    String?
+  userAgent    String?
+  
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  details   Json?
+  ipAddress String?
+  
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([action, createdAt])
+}
+
+model VerificationRequest {
+  id              String               @id @default(uuid())
+  artisanId       String
+  status          VerificationStatus   @default(PENDING)
+  reviewerNotes   String?
+  
+  artisan         ArtisanProfile       @relation(fields: [artisanId], references: [id], onDelete: Cascade)
+  documents       VerificationDocument[]
+  
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model VerificationDocument {
+  id        String              @id @default(uuid())
+  requestId String
+  type      DocumentType
+  documentUrl String
+  
+  request   VerificationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime            @default(now())
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+}
+
+model ApplicationSetting {
+  key       String   @id
+  value     String
+  description String?
+  
+  updatedAt DateTime @updatedAt
+}
