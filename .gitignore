@@ -17,9 +17,10 @@ playwright-report/
 test-results/
 playwright/.cache/
 
-# Local media uploads (local storage adapter)
-storage/
+# Local media uploads (local storage adapter — runtime dirs, NOT source code)
+/storage/
 apps/api/storage/
+apps/api/.tmp-storage/
 .tmp-storage/
 
 # Logs
